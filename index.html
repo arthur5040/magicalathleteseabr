@@ -878,18 +878,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(196, 0, 0, 0.35)
 #selectBar { margin-top: 14px; }
 #selectBar button { width: 100%; }
 
-.race { max-width: 460px; margin: 0 auto; padding: 28px 0 60px; text-align: center; }
-.race h2 { margin: 0 0 14px; font-size: clamp(1.8rem, 6vw, 2.4rem); font-weight: 900; line-height: 1.05; }
-.race-steps { display: flex; justify-content: center; gap: 8px; margin-bottom: 18px; }
-.race-steps button { width: 44px; height: 44px; border: 1px solid #cccccc; border-radius: 50%; background: #fff; color: #555; font-weight: 800; cursor: pointer; }
-.race-steps .active { background: var(--accent); border-color: var(--accent); color: #fff; }
-.race .character-card { text-align: left; }
-.race .character-card-image { height: auto; aspect-ratio: 1; max-height: 40vh; object-fit: cover; }
-.race .character-card-name { font-size: 1.7rem; }
-.race .character-card-power { font-size: 1.05rem; }
-.race .character-card-ability { color: #333; font-size: 1.15rem; }
 .race-hint { margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--border); color: var(--accent); font-weight: 800; }
-.race-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 16px 0 10px; }
 
 @media (max-width: 800px) { .deck-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 650px) {
@@ -910,26 +899,33 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(196, 0, 0, 0.35)
 .character-card-name .nome-pt, .profile-sidebar h2 .nome-pt { color: var(--muted); }
 .interaction-character { text-align: left; }
 
-.race-nav + .race-nav { margin-top: 0; }
 .confirm { width: min(380px, calc(100% - 32px)); padding: 24px; border: 0; border-radius: 14px; color: var(--text); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3); }
 .confirm::backdrop { background: rgba(0, 0, 0, 0.7); }
 .confirm h2 { margin: 0 0 8px; font-size: 1.4rem; font-weight: 900; }
 .confirm p { margin: 0 0 20px; color: #333; font-weight: 600; }
 .confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
-.effect { margin-top: 22px; text-align: left; }
+.effect { margin-bottom: 22px; text-align: left; }
 .effect h3 { margin: 0; font-size: 1.15rem; font-weight: 900; line-height: 1.25; }
 .effect > p { margin: 3px 0 10px; color: var(--muted); font-size: 0.95rem; font-weight: 600; }
 .effect-card { display: grid; grid-template-columns: 112px minmax(0, 1fr); }
 .effect-card ~ .effect-card { margin-top: 12px; }
-.race .effect-card .character-card-image { width: 100%; height: 100%; max-height: none; aspect-ratio: auto; }
-.race .effect-card .character-card-name { margin-top: 6px; font-size: 1.15rem; }
-.race .effect-card .character-card-power { font-size: 0.92rem; }
-.race .effect-card .character-card-ability { font-size: 1rem; }
+.effect-card .character-card-image { width: 100%; height: 100%; max-height: none; aspect-ratio: auto; }
+.effect-card .character-card-name { margin-top: 6px; font-size: 1.15rem; }
+.effect-card .character-card-power { font-size: 0.92rem; }
+.effect-card .character-card-ability { font-size: 1rem; }
 .effect-card .slot-badge { margin-top: 0; }
 .effect-add { height: 104px; }
 .effect-card ~ .effect-add { margin-top: 12px; height: 84px; }
 .effect-add b { font-size: 1.9rem; }
+
+/* Com área de poder, no celular a janela inteira rola (e não só as interações). */
+@media (max-width: 650px) {
+  .with-effects .profile-layout { overflow-y: auto; }
+  .with-effects .profile-interactions { flex: none; height: auto; overflow: visible; }
+  .with-effects .profile-image-container { width: 150px; height: 150px; }
+  .with-effects .ability-text { max-height: none; }
+}
 
 </style>
 </head>
@@ -944,7 +940,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(196, 0, 0, 0.35)
         <button id="tabDeck" class="tab" type="button">Montar deck</button>
       </nav>
 
-      <p id="deckIntro" class="intro" hidden>Escolha um corredor para cada uma das quatro corridas.</p>
+      <p id="deckIntro" class="intro" hidden>Escolha um corredor para cada corrida. Na hora de jogar, toque na carta para ver o que ela faz.</p>
 
       <div id="browseControls">
       <div class="search-container">
@@ -996,31 +992,15 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(196, 0, 0, 0.35)
     <section id="deckView" class="characters-section" hidden>
       <div id="deckGrid" class="deck-grid"></div>
       <div class="deck-actions">
-        <button id="startRace" class="primary-button" type="button">Iniciar corrida</button>
         <button id="clearDeck" class="plain-button" type="button">Limpar deck</button>
         <p id="deckStatus" aria-live="polite"></p>
-      </div>
-    </section>
-
-    <section id="raceView" class="race" hidden>
-      <h2 id="raceTitle" tabindex="-1"></h2>
-      <div id="raceSteps" class="race-steps"></div>
-      <div id="raceCard"></div>
-      <div id="raceEffects"></div>
-      <div class="race-nav">
-        <button id="racePrev" class="plain-button" type="button">Corrida anterior</button>
-        <button id="raceNext" class="primary-button" type="button">Próxima corrida</button>
-      </div>
-      <div class="race-nav">
-        <button id="raceRacers" class="plain-button" type="button">Ver corredores</button>
-        <button id="raceExit" class="plain-button" type="button">Ver deck</button>
       </div>
     </section>
   </main>
 
   <dialog id="clearDialog" class="confirm" aria-labelledby="clearTitle" aria-describedby="clearText">
     <h2 id="clearTitle">Limpar o deck?</h2>
-    <p id="clearText"></p>
+    <p id="clearText">Todos os corredores e os poderes escolhidos vão sair do deck.</p>
     <div class="confirm-actions">
       <button id="clearNo" class="plain-button" type="button">Cancelar</button>
       <button id="clearYes" class="primary-button" type="button">Limpar deck</button>
@@ -1081,6 +1061,8 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(196, 0, 0, 0.35)
         </aside>
 
         <section class="profile-interactions">
+          <div id="profileEffects"></div>
+
           <div class="interactions-header">
             <h3>Interações</h3>
             <p id="interactionCount"></p>
@@ -1425,35 +1407,33 @@ const CORRIDAS = ["primeira", "segunda", "terceira", "quarta"];
 const maiuscula = s => s[0].toUpperCase() + s.slice(1);
 const CHAVE = "magical-athlete-deck";
 const CHAVE_EFEITOS = "magical-athlete-efeitos";
-const CHAVE_CORRIDA = "magical-athlete-corrida";
 const semAcento = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const esc = s => String(s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const nomeCompleto = c => esc(c.nome) + (c.nomePt ? ` <span class="nome-pt">“${esc(c.nomePt)}”</span>` : "");
 const achar = nome => CARTAS.find(c => c.nome === nome);
 
 /* ---------- cartas de efeito ----------
-   Corredores que ganham, copiam ou marcam outro corredor.
+   Corredores que ganham, copiam ou marcam outro corredor e ficam com essa escolha na corrida.
+   Copycat fica de fora de propósito: o líder muda toda hora.
    varias: pode juntar mais de uma; alvo: só marca o corredor, não dá a habilidade dele;
    antes: a habilidade acontece antes da corrida (Mush não pode usar essas). */
 const EFEITOS = {
-  "Egg": { antes: true, titulo: "Corredor que Egg escolheu", ajuda: "Das 3 cartas que você comprou, coloque a que você escolheu." },
-  "Twin": { antes: true, titulo: "Vencedor que Twin escolheu", ajuda: "Coloque um corredor que venceu uma corrida anterior." },
-  "Understudy": { antes: true, titulo: "Corredor que Understudy copiou", ajuda: "Coloque o corredor adversário que você copiou." },
-  "Copycat": { titulo: "Líder que Copycat está copiando", ajuda: "Coloque quem está na liderança. Se a liderança mudar, toque em Trocar." },
-  "Doppelgängster": { titulo: "Habilidade que Doppelgängster pegou", ajuda: "Coloque o corredor que terminou em 1º e foi eliminado." },
-  "Mush": { varias: true, titulo: "Cartas que Mush comprou", ajuda: "Cada vez que você tirar 1 ou 2, coloque aqui a carta que comprou." },
-  "Switcharoo": { titulo: "Corredor que você recebeu na troca", ajuda: "Coloque o corredor com quem você trocou. Agora você joga com ele." },
+  "Egg": { antes: true, titulo: "Poder escolhido", ajuda: "Das 3 cartas que você comprou, coloque a que você escolheu." },
+  "Twin": { antes: true, titulo: "Poder escolhido", ajuda: "Coloque um corredor que venceu uma corrida anterior." },
+  "Understudy": { antes: true, titulo: "Poder copiado", ajuda: "Coloque o corredor adversário que você copiou." },
+  "Doppelgängster": { titulo: "Poder do 1º colocado", ajuda: "Coloque o corredor que terminou em 1º e foi eliminado." },
+  "Mush": { varias: true, titulo: "Poderes comprados", ajuda: "Cada vez que você tirar 1 ou 2, coloque aqui a carta que comprou." },
+  "Switcharoo": { titulo: "Carta recebida na troca", ajuda: "Coloque o corredor com quem você trocou. Agora você joga com ele." },
   "Soulmate": { antes: true, alvo: true, titulo: "Alma gêmea", ajuda: "Coloque o corredor adversário que você escolheu." },
   "Mastermind": { alvo: true, titulo: "Previsão de vencedor", ajuda: "Coloque o corredor que você acha que vai vencer." }
 };
 
 /* ---------- estado ---------- */
 let filtro = "all";
-let tela = "racers";      // racers | deck | race
+let tela = "racers";      // racers | deck
 let escolhendo = -1;      // corrida que está recebendo um corredor
 let pegandoEfeito = null; // carta de efeito que está sendo escolhida
-let corrida = 0;
-let correndo = false;    // continua true enquanto a corrida não é encerrada
+let vagaAberta = -1;      // espaço do deck que está aberto no perfil
 let deck = [null, null, null, null];
 // Uma entrada por corrida: { de: corredor do deck, cartas: [{ nome, cartas: [...] }] }
 let efeitos = [null, null, null, null];
@@ -1467,16 +1447,11 @@ try {
   const guardados = JSON.parse(localStorage.getItem(CHAVE_EFEITOS));
   if (Array.isArray(guardados)) efeitos = deck.map((_, i) =>
     guardados[i] && { de: guardados[i].de, cartas: limpar(guardados[i].cartas) });
-  const andamento = localStorage.getItem(CHAVE_CORRIDA);
-  if (/^[0-3]$/.test(andamento) && deck.every(Boolean)) { correndo = true; corrida = +andamento; }
 } catch (e) {}
 function salvar() {
-  if (!deck.every(Boolean)) correndo = false; // sem os 4 corredores não há corrida
   try {
     localStorage.setItem(CHAVE, JSON.stringify(deck));
     localStorage.setItem(CHAVE_EFEITOS, JSON.stringify(efeitos));
-    if (correndo) localStorage.setItem(CHAVE_CORRIDA, corrida);
-    else localStorage.removeItem(CHAVE_CORRIDA);
   } catch (e) {}
 }
 
@@ -1542,36 +1517,30 @@ for (const [nome, botao] of Object.entries(botoesFiltro)) {
 $("searchInput").oninput = desenharCorredores;
 
 /* ---------- troca de telas ---------- */
-// Barra vermelha: avisa qual corredor está sendo escolhido ou que há uma corrida em andamento.
-function desenharBarra() {
-  const pegando = escolhendo >= 0 || pegandoEfeito;
-  $("pickerBar").hidden = !pegando && (!correndo || tela === "race");
-  $("pickerText").textContent = pegandoEfeito ? pegandoEfeito.titulo : pegando
-    ? `Escolha o corredor da ${CORRIDAS[escolhendo]} corrida`
-    : `${maiuscula(CORRIDAS[corrida])} corrida em andamento`;
-  $("pickerCancel").textContent = pegando ? "Cancelar" : "Voltar para a corrida";
-}
 function mostrar(nova, vaga = -1, efeito = null) {
   tela = nova;
   escolhendo = vaga;
   pegandoEfeito = efeito;
   const naGrade = tela === "racers";
-  document.querySelector(".site-header").hidden = tela === "race";
   $("racersView").hidden = $("browseControls").hidden = !naGrade;
   $("deckView").hidden = $("deckIntro").hidden = tela !== "deck";
-  $("raceView").hidden = tela !== "race";
-  desenharBarra();
+  $("pickerBar").hidden = vaga < 0 && !efeito;
+  $("pickerText").textContent = efeito ? `Escolha a carta para ${efeito.dono}` : vaga >= 0 ? `Escolha o corredor da ${CORRIDAS[vaga]} corrida` : "";
   $("tabRacers").classList.toggle("active", naGrade && vaga < 0 && !efeito);
   $("tabDeck").classList.toggle("active", !naGrade || vaga >= 0 || !!efeito);
   if (naGrade) desenharCorredores();
   if (tela === "deck") desenharDeck();
-  if (tela === "race") desenharCorrida();
   window.scrollTo({ top: 0, behavior: "instant" });
 }
 $("tabRacers").onclick = () => mostrar("racers");
-$("tabDeck").onclick = $("raceExit").onclick = () => mostrar("deck");
-$("raceRacers").onclick = () => mostrar("racers");
-$("pickerCancel").onclick = () => mostrar(escolhendo >= 0 ? "deck" : "race");
+$("tabDeck").onclick = () => mostrar("deck");
+$("pickerCancel").onclick = () => voltarAoDeck();
+// Depois de escolher (ou cancelar) uma carta de efeito, reabre a carta do deck de onde a pessoa saiu.
+function voltarAoDeck() {
+  const vaga = pegandoEfeito?.vaga;
+  mostrar("deck");
+  if (vaga >= 0) abrirPerfil(deck[vaga], vaga);
+}
 
 /* ---------- aba Montar deck ---------- */
 function botao(texto, classe, acao) {
@@ -1587,36 +1556,30 @@ function desenharDeck() {
       vaga.append(botao("<b>+</b>Escolher corredor", "slot-empty", () => mostrar("racers", i)));
       return vaga;
     }
-    const carta = criarCarta(achar(nome), "", () => abrirPerfil(nome));
+    const carta = criarCarta(achar(nome), resumoDoEfeito(i), () => abrirPerfil(nome, i));
     carta.classList.add("slot-filled");
     const acoes = document.createElement("div");
     acoes.className = "slot-tools";
     acoes.append(
       botao("Trocar", "plain-button", () => mostrar("racers", i)),
-      botao("Remover", "plain-button", () => { deck[i] = null; salvar(); desenharDeck(); desenharBarra(); }));
+      botao("Remover", "plain-button", () => { deck[i] = efeitos[i] = null; salvar(); desenharDeck(); }));
     vaga.append(carta, acoes);
     return vaga;
   }));
   const faltam = deck.filter(n => !n).length;
-  $("startRace").disabled = faltam > 0;
-  $("startRace").textContent = correndo ? "Recomeçar da primeira" : "Iniciar corrida";
   $("clearDeck").hidden = faltam === 4;
   $("deckStatus").textContent = faltam
-    ? `Falta${faltam > 1 ? "m" : ""} ${faltam} corredor${faltam > 1 ? "es" : ""} para começar.`
+    ? `Falta${faltam > 1 ? "m" : ""} ${faltam} corredor${faltam > 1 ? "es" : ""}.`
     : "Deck completo.";
 }
-$("startRace").onclick = () => { correndo = true; corrida = 0; efeitos = [null, null, null, null]; salvar(); mostrar("race"); };
-
 $("clearDeck").onclick = () => {
-  $("clearText").textContent = correndo
-    ? "Os 4 corredores vão sair do deck e a corrida em andamento vai ser encerrada."
-    : "Todos os corredores vão sair do deck.";
   $("clearDialog").showModal();
 };
 $("clearNo").onclick = () => $("clearDialog").close();
 $("clearDialog").onclick = e => { if (e.target === $("clearDialog")) $("clearDialog").close(); };
 $("clearYes").onclick = () => {
   deck = [null, null, null, null];
+  efeitos = [null, null, null, null];
   salvar();
   $("clearDialog").close();
   mostrar("deck");
@@ -1626,32 +1589,30 @@ $("selectButton").onclick = () => {
     pegandoEfeito.guardar(lista[indice].nome);
     salvar();
     fecharPerfil();
-    return mostrar("race");
+    return voltarAoDeck();
   }
   const nome = lista[indice].nome, antiga = deck.indexOf(nome);
-  if (antiga >= 0) deck[antiga] = deck[escolhendo]; // já estava em outra corrida: troca de lugar
+  if (antiga >= 0) { // já estava em outra corrida: troca de lugar, levando os efeitos
+    deck[antiga] = deck[escolhendo];
+    [efeitos[antiga], efeitos[escolhendo]] = [efeitos[escolhendo], efeitos[antiga]];
+  } else efeitos[escolhendo] = null;
   deck[escolhendo] = nome;
   salvar();
   fecharPerfil();
   mostrar("deck");
 };
 
-/* ---------- tela da corrida ---------- */
-function desenharCorrida() {
-  $("raceTitle").textContent = `${maiuscula(CORRIDAS[corrida])} corrida`;
-  $("raceSteps").replaceChildren(...deck.map((_, i) => {
-    const b = botao(i + 1, i === corrida ? "active" : "", () => irPara(i));
-    b.setAttribute("aria-label", `${maiuscula(CORRIDAS[i])} corrida`);
-    if (i === corrida) b.setAttribute("aria-current", "step");
-    return b;
-  }));
-  const c = achar(deck[corrida]);
-  $("raceCard").replaceChildren(
-    criarCarta(c, `<div class="race-hint">Ver interações</div>`, () => abrirPerfil(c.nome)));
-  desenharEfeitos();
-  $("racePrev").disabled = corrida === 0;
-  $("racePrev").style.visibility = corrida === 0 ? "hidden" : "";
-  $("raceNext").textContent = corrida === 3 ? "Encerrar" : "Próxima corrida";
+/* ---------- efeitos dentro da carta do deck ---------- */
+function cartasDaVaga(vaga) {
+  if (efeitos[vaga]?.de !== deck[vaga]) efeitos[vaga] = { de: deck[vaga], cartas: [] };
+  return efeitos[vaga].cartas;
+}
+// Linha que aparece na carta do deck: o que já foi escolhido ou o convite para escolher.
+function resumoDoEfeito(vaga) {
+  const regra = EFEITOS[deck[vaga]];
+  if (!regra) return "";
+  const nomes = cartasDaVaga(vaga).map(c => c.nome).join(", ");
+  return `<div class="race-hint">${nomes ? `${regra.titulo}: ${esc(nomes)}` : `+ ${regra.titulo}`}</div>`;
 }
 // Carta menor, usada para os efeitos e para o corredor extra.
 function cartaPequena(nome, etiqueta) {
@@ -1668,17 +1629,17 @@ function secao(titulo, ajuda) {
   return s;
 }
 // Monta a área de efeito de um corredor. Se a carta escolhida também tem efeito, ela ganha a própria área.
-function areaDeEfeito(dono, cartas, acima) {
+function areaDeEfeito(vaga, dono, cartas, acima) {
   const regra = EFEITOS[dono];
   if (!regra) return [];
   if (regra.antes && acima.includes("Mush")) {
     return [secao(regra.titulo, `Não vale aqui: a habilidade de ${dono} acontece antes da corrida, e Mush não pode usar.`)];
   }
   const fora = [...acima, dono, ...cartas.map(c => c.nome)];
-  const escolher = i => mostrar("racers", -1, {
-    dono, titulo: regra.titulo, fora,
+  const escolher = i => { fecharPerfil(); mostrar("racers", -1, {
+    vaga, dono, fora,
     guardar: nome => { cartas[i] = { nome, cartas: [] }; }
-  });
+  }); };
   const s = secao(regra.titulo, regra.ajuda);
   const abaixo = [];
   cartas.forEach((carta, i) => {
@@ -1686,37 +1647,29 @@ function areaDeEfeito(dono, cartas, acima) {
     acoes.className = "slot-tools";
     acoes.append(
       botao("Trocar", "plain-button", () => escolher(i)),
-      botao("Remover", "plain-button", () => { cartas.splice(i, 1); salvar(); desenharEfeitos(); }));
-    s.append(cartaPequena(carta.nome, regra.alvo ? "Corredor marcado" : "Carta de efeito"), acoes);
-    if (!regra.alvo) abaixo.push(...areaDeEfeito(carta.nome, carta.cartas, [...acima, dono]));
+      botao("Remover", "plain-button", () => { cartas.splice(i, 1); salvar(); desenharEfeitos(); desenharDeck(); }));
+    s.append(cartaPequena(carta.nome, regra.alvo ? "Corredor marcado" : "Poder ganho"), acoes);
+    if (!regra.alvo) abaixo.push(...areaDeEfeito(vaga, carta.nome, carta.cartas, [...acima, dono]));
   });
   if (!cartas.length || regra.varias) {
-    s.append(botao(`<b>+</b>${cartas.length ? "Adicionar outra carta" : regra.alvo ? "Marcar corredor" : "Adicionar carta de efeito"}`,
+    s.append(botao(`<b>+</b>${cartas.length ? "Adicionar outra carta" : regra.alvo ? "Marcar corredor" : "Adicionar carta"}`,
       "slot-empty effect-add", () => escolher(cartas.length)));
   }
   return [s, ...abaixo];
 }
 function desenharEfeitos() {
-  const dono = deck[corrida];
-  if (efeitos[corrida]?.de !== dono) efeitos[corrida] = { de: dono, cartas: [] }; // mudou o corredor, zera
-  const areas = areaDeEfeito(dono, efeitos[corrida].cartas, []);
+  // Só na carta do deck; nos perfis abertos a partir dela, não.
+  const areas = vagaAberta >= 0 && !historico.length
+    ? areaDeEfeito(vagaAberta, deck[vagaAberta], cartasDaVaga(vagaAberta), []) : [];
   const reRunner = deck.indexOf("Re-Runner");
-  if (reRunner >= 0 && reRunner < corrida) {
-    const s = secao("Corredor extra", "Re-Runner já correu a primeira corrida dele, então corre com você em todas as que faltam.");
+  if (vagaAberta >= 0 && !historico.length && reRunner >= 0 && reRunner < vagaAberta) {
+    const s = secao("Corredor extra", "Re-Runner já correu a corrida dele, então corre com você em todas as que faltam.");
     s.append(cartaPequena("Re-Runner", "Corredor extra"));
     areas.push(s);
   }
-  $("raceEffects").replaceChildren(...areas);
+  $("profileEffects").replaceChildren(...areas);
+  $("profileModal").classList.toggle("with-effects", areas.length > 0);
 }
-function irPara(i) {
-  if (i > 3) { correndo = false; salvar(); return mostrar("deck"); }
-  corrida = i;
-  salvar();
-  mostrar("race");
-  $("raceTitle").focus({ preventScroll: true });
-}
-$("racePrev").onclick = () => irPara(corrida - 1);
-$("raceNext").onclick = () => irPara(corrida + 1);
 
 /* ---------- perfil ---------- */
 function desenharInteracoes(c) {
@@ -1753,22 +1706,24 @@ function desenharPerfil() {
   $("profileAbilityText").scrollTop = 0;
   document.querySelector(".profile-interactions").scrollTop = 0;
   desenharInteracoes(c);
+  desenharEfeitos();
+  document.querySelector(".profile-layout").scrollTop = 0;
 
   $("selectBar").hidden = escolhendo < 0 && !pegandoEfeito;
   $("profileModal").classList.toggle("selecting", !$("selectBar").hidden);
-  if (pegandoEfeito) $("selectButton").textContent = `Usar como carta de efeito de ${pegandoEfeito.dono}`;
+  if (pegandoEfeito) $("selectButton").textContent = `Usar esta carta em ${pegandoEfeito.dono}`;
   if (escolhendo >= 0) $("selectButton").textContent = `Selecionar como corredor da ${CORRIDAS[escolhendo]} corrida`;
 
-  // Na aba Corredores as setas passam pela lista; no deck e na corrida, a seta volta ao perfil anterior.
+  // Na aba Corredores as setas passam pela lista; no deck, a seta volta ao perfil anterior.
   const navega = tela === "racers";
   $("prevProfile").disabled = navega ? indice <= 0 : !historico.length;
   $("nextProfile").disabled = indice >= lista.length - 1;
   $("prevProfile").hidden = !navega && !historico.length;
   $("nextProfile").hidden = !navega;
 }
-function abrirPerfil(nome) {
+function abrirPerfil(nome, vaga = -1) {
   const aberto = $("profileModal").classList.contains("open");
-  if (!aberto) { historico = []; focoAntes = document.activeElement; }
+  if (!aberto) { historico = []; vagaAberta = vaga; focoAntes = document.activeElement; }
   if (tela === "racers") {
     lista = visiveis();
     if (!lista.some(c => c.nome === nome)) lista = CARTAS;
@@ -1823,7 +1778,7 @@ $("profileModal").addEventListener("touchend", e => {
   if (dx < 0) proximo(); else anterior();
 });
 
-mostrar(correndo ? "race" : "racers");
+mostrar("racers");
 
 </script>
 </body>
