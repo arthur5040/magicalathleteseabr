@@ -917,6 +917,20 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(196, 0, 0, 0.35)
 .confirm p { margin: 0 0 20px; color: #333; font-weight: 600; }
 .confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
+.effect { margin-top: 22px; text-align: left; }
+.effect h3 { margin: 0; font-size: 1.15rem; font-weight: 900; line-height: 1.25; }
+.effect > p { margin: 3px 0 10px; color: var(--muted); font-size: 0.95rem; font-weight: 600; }
+.effect-card { display: grid; grid-template-columns: 112px minmax(0, 1fr); }
+.effect-card ~ .effect-card { margin-top: 12px; }
+.race .effect-card .character-card-image { width: 100%; height: 100%; max-height: none; aspect-ratio: auto; }
+.race .effect-card .character-card-name { margin-top: 6px; font-size: 1.15rem; }
+.race .effect-card .character-card-power { font-size: 0.92rem; }
+.race .effect-card .character-card-ability { font-size: 1rem; }
+.effect-card .slot-badge { margin-top: 0; }
+.effect-add { height: 104px; }
+.effect-card ~ .effect-add { margin-top: 12px; height: 84px; }
+.effect-add b { font-size: 1.9rem; }
+
 </style>
 </head>
 <body>
@@ -992,6 +1006,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(196, 0, 0, 0.35)
       <h2 id="raceTitle" tabindex="-1"></h2>
       <div id="raceSteps" class="race-steps"></div>
       <div id="raceCard"></div>
+      <div id="raceEffects"></div>
       <div class="race-nav">
         <button id="racePrev" class="plain-button" type="button">Corrida anterior</button>
         <button id="raceNext" class="primary-button" type="button">Próxima corrida</button>
@@ -1409,24 +1424,49 @@ const $ = id => document.getElementById(id);
 const CORRIDAS = ["primeira", "segunda", "terceira", "quarta"];
 const maiuscula = s => s[0].toUpperCase() + s.slice(1);
 const CHAVE = "magical-athlete-deck";
+const CHAVE_EFEITOS = "magical-athlete-efeitos";
 const CHAVE_CORRIDA = "magical-athlete-corrida";
 const semAcento = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const esc = s => String(s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const nomeCompleto = c => esc(c.nome) + (c.nomePt ? ` <span class="nome-pt">“${esc(c.nomePt)}”</span>` : "");
 const achar = nome => CARTAS.find(c => c.nome === nome);
 
+/* ---------- cartas de efeito ----------
+   Corredores que ganham, copiam ou marcam outro corredor.
+   varias: pode juntar mais de uma; alvo: só marca o corredor, não dá a habilidade dele;
+   antes: a habilidade acontece antes da corrida (Mush não pode usar essas). */
+const EFEITOS = {
+  "Egg": { antes: true, titulo: "Corredor que Egg escolheu", ajuda: "Das 3 cartas que você comprou, coloque a que você escolheu." },
+  "Twin": { antes: true, titulo: "Vencedor que Twin escolheu", ajuda: "Coloque um corredor que venceu uma corrida anterior." },
+  "Understudy": { antes: true, titulo: "Corredor que Understudy copiou", ajuda: "Coloque o corredor adversário que você copiou." },
+  "Copycat": { titulo: "Líder que Copycat está copiando", ajuda: "Coloque quem está na liderança. Se a liderança mudar, toque em Trocar." },
+  "Doppelgängster": { titulo: "Habilidade que Doppelgängster pegou", ajuda: "Coloque o corredor que terminou em 1º e foi eliminado." },
+  "Mush": { varias: true, titulo: "Cartas que Mush comprou", ajuda: "Cada vez que você tirar 1 ou 2, coloque aqui a carta que comprou." },
+  "Switcharoo": { titulo: "Corredor que você recebeu na troca", ajuda: "Coloque o corredor com quem você trocou. Agora você joga com ele." },
+  "Soulmate": { antes: true, alvo: true, titulo: "Alma gêmea", ajuda: "Coloque o corredor adversário que você escolheu." },
+  "Mastermind": { alvo: true, titulo: "Previsão de vencedor", ajuda: "Coloque o corredor que você acha que vai vencer." }
+};
+
 /* ---------- estado ---------- */
 let filtro = "all";
 let tela = "racers";      // racers | deck | race
 let escolhendo = -1;      // corrida que está recebendo um corredor
+let pegandoEfeito = null; // carta de efeito que está sendo escolhida
 let corrida = 0;
 let correndo = false;    // continua true enquanto a corrida não é encerrada
 let deck = [null, null, null, null];
+// Uma entrada por corrida: { de: corredor do deck, cartas: [{ nome, cartas: [...] }] }
+let efeitos = [null, null, null, null];
 let lista = [], indice = -1, historico = [], focoAntes = null;
 
 try {
   const salvo = JSON.parse(localStorage.getItem(CHAVE));
   if (Array.isArray(salvo)) deck = deck.map((_, i) => (achar(salvo[i]) ? salvo[i] : null));
+  const limpar = (cartas, nivel = 0) => (Array.isArray(cartas) && nivel < 9 ? cartas : [])
+    .filter(c => c && achar(c.nome)).map(c => ({ nome: c.nome, cartas: limpar(c.cartas, nivel + 1) }));
+  const guardados = JSON.parse(localStorage.getItem(CHAVE_EFEITOS));
+  if (Array.isArray(guardados)) efeitos = deck.map((_, i) =>
+    guardados[i] && { de: guardados[i].de, cartas: limpar(guardados[i].cartas) });
   const andamento = localStorage.getItem(CHAVE_CORRIDA);
   if (/^[0-3]$/.test(andamento) && deck.every(Boolean)) { correndo = true; corrida = +andamento; }
 } catch (e) {}
@@ -1434,6 +1474,7 @@ function salvar() {
   if (!deck.every(Boolean)) correndo = false; // sem os 4 corredores não há corrida
   try {
     localStorage.setItem(CHAVE, JSON.stringify(deck));
+    localStorage.setItem(CHAVE_EFEITOS, JSON.stringify(efeitos));
     if (correndo) localStorage.setItem(CHAVE_CORRIDA, corrida);
     else localStorage.removeItem(CHAVE_CORRIDA);
   } catch (e) {}
@@ -1468,9 +1509,13 @@ function criarCarta(c, extra, aoClicar) {
 /* ---------- aba Corredores ---------- */
 function visiveis() {
   const busca = semAcento($("searchInput").value.trim());
+  const noNome = c => semAcento(c.nome + " " + (c.nomePt || "")).includes(busca);
   return CARTAS.filter(c =>
+    !pegandoEfeito?.fora.includes(c.nome) &&
     (filtro === "all" || c.colecao === filtro) &&
-    semAcento([c.nome, c.nomePt || "", c.habilidade, c.texto, c.original, c.colecao.replace("-", " ")].join(" ")).includes(busca));
+    semAcento([c.nome, c.nomePt || "", c.habilidade, c.texto, c.original, c.colecao.replace("-", " ")].join(" ")).includes(busca))
+    // quem tem a busca no nome aparece primeiro
+    .sort((a, b) => noNome(b) - noNome(a));
 }
 function desenharCorredores() {
   const cartas = visiveis();
@@ -1499,24 +1544,25 @@ $("searchInput").oninput = desenharCorredores;
 /* ---------- troca de telas ---------- */
 // Barra vermelha: avisa qual corredor está sendo escolhido ou que há uma corrida em andamento.
 function desenharBarra() {
-  const pegando = escolhendo >= 0;
+  const pegando = escolhendo >= 0 || pegandoEfeito;
   $("pickerBar").hidden = !pegando && (!correndo || tela === "race");
-  $("pickerText").textContent = pegando
+  $("pickerText").textContent = pegandoEfeito ? pegandoEfeito.titulo : pegando
     ? `Escolha o corredor da ${CORRIDAS[escolhendo]} corrida`
     : `${maiuscula(CORRIDAS[corrida])} corrida em andamento`;
   $("pickerCancel").textContent = pegando ? "Cancelar" : "Voltar para a corrida";
 }
-function mostrar(nova, vaga = -1) {
+function mostrar(nova, vaga = -1, efeito = null) {
   tela = nova;
   escolhendo = vaga;
+  pegandoEfeito = efeito;
   const naGrade = tela === "racers";
   document.querySelector(".site-header").hidden = tela === "race";
   $("racersView").hidden = $("browseControls").hidden = !naGrade;
   $("deckView").hidden = $("deckIntro").hidden = tela !== "deck";
   $("raceView").hidden = tela !== "race";
   desenharBarra();
-  $("tabRacers").classList.toggle("active", naGrade && vaga < 0);
-  $("tabDeck").classList.toggle("active", !naGrade || vaga >= 0);
+  $("tabRacers").classList.toggle("active", naGrade && vaga < 0 && !efeito);
+  $("tabDeck").classList.toggle("active", !naGrade || vaga >= 0 || !!efeito);
   if (naGrade) desenharCorredores();
   if (tela === "deck") desenharDeck();
   if (tela === "race") desenharCorrida();
@@ -1559,7 +1605,7 @@ function desenharDeck() {
     ? `Falta${faltam > 1 ? "m" : ""} ${faltam} corredor${faltam > 1 ? "es" : ""} para começar.`
     : "Deck completo.";
 }
-$("startRace").onclick = () => { correndo = true; corrida = 0; salvar(); mostrar("race"); };
+$("startRace").onclick = () => { correndo = true; corrida = 0; efeitos = [null, null, null, null]; salvar(); mostrar("race"); };
 
 $("clearDeck").onclick = () => {
   $("clearText").textContent = correndo
@@ -1576,6 +1622,12 @@ $("clearYes").onclick = () => {
   mostrar("deck");
 };
 $("selectButton").onclick = () => {
+  if (pegandoEfeito) {
+    pegandoEfeito.guardar(lista[indice].nome);
+    salvar();
+    fecharPerfil();
+    return mostrar("race");
+  }
   const nome = lista[indice].nome, antiga = deck.indexOf(nome);
   if (antiga >= 0) deck[antiga] = deck[escolhendo]; // já estava em outra corrida: troca de lugar
   deck[escolhendo] = nome;
@@ -1596,9 +1648,65 @@ function desenharCorrida() {
   const c = achar(deck[corrida]);
   $("raceCard").replaceChildren(
     criarCarta(c, `<div class="race-hint">Ver interações</div>`, () => abrirPerfil(c.nome)));
+  desenharEfeitos();
   $("racePrev").disabled = corrida === 0;
   $("racePrev").style.visibility = corrida === 0 ? "hidden" : "";
   $("raceNext").textContent = corrida === 3 ? "Encerrar" : "Próxima corrida";
+}
+// Carta menor, usada para os efeitos e para o corredor extra.
+function cartaPequena(nome, etiqueta) {
+  const c = achar(nome);
+  const el = criarCarta(c, `<div class="race-hint">Ver interações</div>`, () => abrirPerfil(nome));
+  el.classList.add("effect-card");
+  el.querySelector(".character-card-content").insertAdjacentHTML("afterbegin", `<span class="slot-badge">${etiqueta}</span>`);
+  return el;
+}
+function secao(titulo, ajuda) {
+  const s = document.createElement("section");
+  s.className = "effect";
+  s.innerHTML = `<h3>${esc(titulo)}</h3><p>${esc(ajuda)}</p>`;
+  return s;
+}
+// Monta a área de efeito de um corredor. Se a carta escolhida também tem efeito, ela ganha a própria área.
+function areaDeEfeito(dono, cartas, acima) {
+  const regra = EFEITOS[dono];
+  if (!regra) return [];
+  if (regra.antes && acima.includes("Mush")) {
+    return [secao(regra.titulo, `Não vale aqui: a habilidade de ${dono} acontece antes da corrida, e Mush não pode usar.`)];
+  }
+  const fora = [...acima, dono, ...cartas.map(c => c.nome)];
+  const escolher = i => mostrar("racers", -1, {
+    dono, titulo: regra.titulo, fora,
+    guardar: nome => { cartas[i] = { nome, cartas: [] }; }
+  });
+  const s = secao(regra.titulo, regra.ajuda);
+  const abaixo = [];
+  cartas.forEach((carta, i) => {
+    const acoes = document.createElement("div");
+    acoes.className = "slot-tools";
+    acoes.append(
+      botao("Trocar", "plain-button", () => escolher(i)),
+      botao("Remover", "plain-button", () => { cartas.splice(i, 1); salvar(); desenharEfeitos(); }));
+    s.append(cartaPequena(carta.nome, regra.alvo ? "Corredor marcado" : "Carta de efeito"), acoes);
+    if (!regra.alvo) abaixo.push(...areaDeEfeito(carta.nome, carta.cartas, [...acima, dono]));
+  });
+  if (!cartas.length || regra.varias) {
+    s.append(botao(`<b>+</b>${cartas.length ? "Adicionar outra carta" : regra.alvo ? "Marcar corredor" : "Adicionar carta de efeito"}`,
+      "slot-empty effect-add", () => escolher(cartas.length)));
+  }
+  return [s, ...abaixo];
+}
+function desenharEfeitos() {
+  const dono = deck[corrida];
+  if (efeitos[corrida]?.de !== dono) efeitos[corrida] = { de: dono, cartas: [] }; // mudou o corredor, zera
+  const areas = areaDeEfeito(dono, efeitos[corrida].cartas, []);
+  const reRunner = deck.indexOf("Re-Runner");
+  if (reRunner >= 0 && reRunner < corrida) {
+    const s = secao("Corredor extra", "Re-Runner já correu a primeira corrida dele, então corre com você em todas as que faltam.");
+    s.append(cartaPequena("Re-Runner", "Corredor extra"));
+    areas.push(s);
+  }
+  $("raceEffects").replaceChildren(...areas);
 }
 function irPara(i) {
   if (i > 3) { correndo = false; salvar(); return mostrar("deck"); }
@@ -1646,8 +1754,9 @@ function desenharPerfil() {
   document.querySelector(".profile-interactions").scrollTop = 0;
   desenharInteracoes(c);
 
-  $("selectBar").hidden = escolhendo < 0;
-  $("profileModal").classList.toggle("selecting", escolhendo >= 0);
+  $("selectBar").hidden = escolhendo < 0 && !pegandoEfeito;
+  $("profileModal").classList.toggle("selecting", !$("selectBar").hidden);
+  if (pegandoEfeito) $("selectButton").textContent = `Usar como carta de efeito de ${pegandoEfeito.dono}`;
   if (escolhendo >= 0) $("selectButton").textContent = `Selecionar como corredor da ${CORRIDAS[escolhendo]} corrida`;
 
   // Na aba Corredores as setas passam pela lista; no deck e na corrida, a seta volta ao perfil anterior.
