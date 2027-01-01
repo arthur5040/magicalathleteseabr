@@ -910,6 +910,13 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(196, 0, 0, 0.35)
 .character-card-name .nome-pt, .profile-sidebar h2 .nome-pt { color: var(--muted); }
 .interaction-character { text-align: left; }
 
+.race-nav + .race-nav { margin-top: 0; }
+.confirm { width: min(380px, calc(100% - 32px)); padding: 24px; border: 0; border-radius: 14px; color: var(--text); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3); }
+.confirm::backdrop { background: rgba(0, 0, 0, 0.7); }
+.confirm h2 { margin: 0 0 8px; font-size: 1.4rem; font-weight: 900; }
+.confirm p { margin: 0 0 20px; color: #333; font-weight: 600; }
+.confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
 </style>
 </head>
 <body>
@@ -976,6 +983,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(196, 0, 0, 0.35)
       <div id="deckGrid" class="deck-grid"></div>
       <div class="deck-actions">
         <button id="startRace" class="primary-button" type="button">Iniciar corrida</button>
+        <button id="clearDeck" class="plain-button" type="button">Limpar deck</button>
         <p id="deckStatus" aria-live="polite"></p>
       </div>
     </section>
@@ -988,9 +996,21 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(196, 0, 0, 0.35)
         <button id="racePrev" class="plain-button" type="button">Corrida anterior</button>
         <button id="raceNext" class="primary-button" type="button">Próxima corrida</button>
       </div>
-      <button id="raceExit" class="plain-button" type="button">Voltar ao deck</button>
+      <div class="race-nav">
+        <button id="raceRacers" class="plain-button" type="button">Ver corredores</button>
+        <button id="raceExit" class="plain-button" type="button">Ver deck</button>
+      </div>
     </section>
   </main>
+
+  <dialog id="clearDialog" class="confirm" aria-labelledby="clearTitle" aria-describedby="clearText">
+    <h2 id="clearTitle">Limpar o deck?</h2>
+    <p id="clearText"></p>
+    <div class="confirm-actions">
+      <button id="clearNo" class="plain-button" type="button">Cancelar</button>
+      <button id="clearYes" class="primary-button" type="button">Limpar deck</button>
+    </div>
+  </dialog>
 
   <!-- =========================
        PROFILE MODAL
@@ -1389,6 +1409,7 @@ const $ = id => document.getElementById(id);
 const CORRIDAS = ["primeira", "segunda", "terceira", "quarta"];
 const maiuscula = s => s[0].toUpperCase() + s.slice(1);
 const CHAVE = "magical-athlete-deck";
+const CHAVE_CORRIDA = "magical-athlete-corrida";
 const semAcento = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const esc = s => String(s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const nomeCompleto = c => esc(c.nome) + (c.nomePt ? ` <span class="nome-pt">“${esc(c.nomePt)}”</span>` : "");
@@ -1399,15 +1420,23 @@ let filtro = "all";
 let tela = "racers";      // racers | deck | race
 let escolhendo = -1;      // corrida que está recebendo um corredor
 let corrida = 0;
+let correndo = false;    // continua true enquanto a corrida não é encerrada
 let deck = [null, null, null, null];
 let lista = [], indice = -1, historico = [], focoAntes = null;
 
 try {
   const salvo = JSON.parse(localStorage.getItem(CHAVE));
   if (Array.isArray(salvo)) deck = deck.map((_, i) => (achar(salvo[i]) ? salvo[i] : null));
+  const andamento = localStorage.getItem(CHAVE_CORRIDA);
+  if (/^[0-3]$/.test(andamento) && deck.every(Boolean)) { correndo = true; corrida = +andamento; }
 } catch (e) {}
 function salvar() {
-  try { localStorage.setItem(CHAVE, JSON.stringify(deck)); } catch (e) {}
+  if (!deck.every(Boolean)) correndo = false; // sem os 4 corredores não há corrida
+  try {
+    localStorage.setItem(CHAVE, JSON.stringify(deck));
+    if (correndo) localStorage.setItem(CHAVE_CORRIDA, corrida);
+    else localStorage.removeItem(CHAVE_CORRIDA);
+  } catch (e) {}
 }
 
 /* ---------- cartas ---------- */
@@ -1468,6 +1497,15 @@ for (const [nome, botao] of Object.entries(botoesFiltro)) {
 $("searchInput").oninput = desenharCorredores;
 
 /* ---------- troca de telas ---------- */
+// Barra vermelha: avisa qual corredor está sendo escolhido ou que há uma corrida em andamento.
+function desenharBarra() {
+  const pegando = escolhendo >= 0;
+  $("pickerBar").hidden = !pegando && (!correndo || tela === "race");
+  $("pickerText").textContent = pegando
+    ? `Escolha o corredor da ${CORRIDAS[escolhendo]} corrida`
+    : `${maiuscula(CORRIDAS[corrida])} corrida em andamento`;
+  $("pickerCancel").textContent = pegando ? "Cancelar" : "Voltar para a corrida";
+}
 function mostrar(nova, vaga = -1) {
   tela = nova;
   escolhendo = vaga;
@@ -1476,8 +1514,7 @@ function mostrar(nova, vaga = -1) {
   $("racersView").hidden = $("browseControls").hidden = !naGrade;
   $("deckView").hidden = $("deckIntro").hidden = tela !== "deck";
   $("raceView").hidden = tela !== "race";
-  $("pickerBar").hidden = vaga < 0;
-  if (vaga >= 0) $("pickerText").textContent = `Escolha o corredor da ${CORRIDAS[vaga]} corrida`;
+  desenharBarra();
   $("tabRacers").classList.toggle("active", naGrade && vaga < 0);
   $("tabDeck").classList.toggle("active", !naGrade || vaga >= 0);
   if (naGrade) desenharCorredores();
@@ -1486,7 +1523,9 @@ function mostrar(nova, vaga = -1) {
   window.scrollTo({ top: 0, behavior: "instant" });
 }
 $("tabRacers").onclick = () => mostrar("racers");
-$("tabDeck").onclick = $("pickerCancel").onclick = $("raceExit").onclick = () => mostrar("deck");
+$("tabDeck").onclick = $("raceExit").onclick = () => mostrar("deck");
+$("raceRacers").onclick = () => mostrar("racers");
+$("pickerCancel").onclick = () => mostrar(escolhendo >= 0 ? "deck" : "race");
 
 /* ---------- aba Montar deck ---------- */
 function botao(texto, classe, acao) {
@@ -1508,17 +1547,34 @@ function desenharDeck() {
     acoes.className = "slot-tools";
     acoes.append(
       botao("Trocar", "plain-button", () => mostrar("racers", i)),
-      botao("Remover", "plain-button", () => { deck[i] = null; salvar(); desenharDeck(); }));
+      botao("Remover", "plain-button", () => { deck[i] = null; salvar(); desenharDeck(); desenharBarra(); }));
     vaga.append(carta, acoes);
     return vaga;
   }));
   const faltam = deck.filter(n => !n).length;
   $("startRace").disabled = faltam > 0;
+  $("startRace").textContent = correndo ? "Recomeçar da primeira" : "Iniciar corrida";
+  $("clearDeck").hidden = faltam === 4;
   $("deckStatus").textContent = faltam
     ? `Falta${faltam > 1 ? "m" : ""} ${faltam} corredor${faltam > 1 ? "es" : ""} para começar.`
     : "Deck completo.";
 }
-$("startRace").onclick = () => { corrida = 0; mostrar("race"); };
+$("startRace").onclick = () => { correndo = true; corrida = 0; salvar(); mostrar("race"); };
+
+$("clearDeck").onclick = () => {
+  $("clearText").textContent = correndo
+    ? "Os 4 corredores vão sair do deck e a corrida em andamento vai ser encerrada."
+    : "Todos os corredores vão sair do deck.";
+  $("clearDialog").showModal();
+};
+$("clearNo").onclick = () => $("clearDialog").close();
+$("clearDialog").onclick = e => { if (e.target === $("clearDialog")) $("clearDialog").close(); };
+$("clearYes").onclick = () => {
+  deck = [null, null, null, null];
+  salvar();
+  $("clearDialog").close();
+  mostrar("deck");
+};
 $("selectButton").onclick = () => {
   const nome = lista[indice].nome, antiga = deck.indexOf(nome);
   if (antiga >= 0) deck[antiga] = deck[escolhendo]; // já estava em outra corrida: troca de lugar
@@ -1545,8 +1601,9 @@ function desenharCorrida() {
   $("raceNext").textContent = corrida === 3 ? "Encerrar" : "Próxima corrida";
 }
 function irPara(i) {
-  if (i > 3) return mostrar("deck");
+  if (i > 3) { correndo = false; salvar(); return mostrar("deck"); }
   corrida = i;
+  salvar();
   mostrar("race");
   $("raceTitle").focus({ preventScroll: true });
 }
@@ -1657,7 +1714,7 @@ $("profileModal").addEventListener("touchend", e => {
   if (dx < 0) proximo(); else anterior();
 });
 
-mostrar("racers");
+mostrar(correndo ? "race" : "racers");
 
 </script>
 </body>
